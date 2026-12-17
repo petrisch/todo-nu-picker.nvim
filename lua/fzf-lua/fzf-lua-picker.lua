@@ -14,10 +14,10 @@ M.setup = function(todo_opts)
 	vim.keymap.set("n", "<leader>fx", Pick, { silent = true, desc = "Get todos" })
 end
 
-local function todos_to_quickfix(lines, wiki_path)
+local function todos_to_quickfix(selected, wiki_path)
 	local items = {}
 
-	for _, line in ipairs(lines) do
+	for _, line in ipairs(selected) do
 		local fields = vim.split(line, "\t", { plain = true })
 
 		if #fields >= 4 then
@@ -32,6 +32,11 @@ local function todos_to_quickfix(lines, wiki_path)
 				})
 			end
 		end
+	end
+
+	if #items == 0 then
+		vim.notify("No TODOs to add to quickfix", vim.log.levels.WARN)
+		return
 	end
 
 	vim.fn.setqflist({}, "r", {
@@ -57,7 +62,9 @@ M.fzf_pick_todo = function(todo_opts)
 			end
 
 			local fields = vim.split(selected[1], "\t", { plain = true })
+
 			local file = vim.fs.normalize(vim.fn.expand(todo_opts.wiki_path) .. "/" .. vim.trim(fields[3]) .. ".md")
+
 			local lnum = tonumber(fields[4])
 
 			if not lnum then
@@ -69,9 +76,12 @@ M.fzf_pick_todo = function(todo_opts)
 			vim.api.nvim_win_set_cursor(0, { lnum, 0 })
 		end,
 
-		["ctrl-q"] = function()
-			todos_to_quickfix(lines, todo_opts.wiki_path)
-		end,
+		["ctrl-q"] = {
+			fn = function(selected)
+				todos_to_quickfix(selected, todo_opts.wiki_path)
+			end,
+			prefix = "select-all",
+		},
 	}
 
 	local config = {
@@ -79,8 +89,15 @@ M.fzf_pick_todo = function(todo_opts)
 
 		fzf_opts = {
 			["--delimiter"] = "\t",
-			["--with-nth"] = "1,2,3",
+			["--with-nth"] = "1,2,3,4",
 			["--nth"] = "1,2,3,4",
+			["--multi"] = true,
+		},
+
+		keymap = {
+			fzf = {
+				["ctrl-q"] = false,
+			},
 		},
 
 		actions = my_actions,
